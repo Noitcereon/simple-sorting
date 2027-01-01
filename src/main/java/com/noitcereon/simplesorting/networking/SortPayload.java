@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * A simple payload, which represents only it's {@link net.minecraft.resources.ResourceLocation}.
- * It is only used to send a Sort signal , thus further information is not required.
+ * It is only used to send a Sort signal, thus further information is not required.
  */
 public class SortPayload implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<SortPayload> PAYLOAD_ID = new Type<>(SimpleSortingMod.INVENTORY_SORT_REQUEST_ID);
