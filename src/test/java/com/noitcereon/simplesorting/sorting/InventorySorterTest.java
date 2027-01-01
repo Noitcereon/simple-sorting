@@ -10,6 +10,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -163,6 +164,7 @@ class InventorySorterTest {
     }
 
     @Test
+    @Disabled("since I could not find a way to put a shulkerbox with items into an inventory.")
     void givenFilledShulkerAndNormalShulker_WhenSortingInventory_DontCombineFilledShulker() {
         // This test case is not implemented, since I could not find a way to put a shulkerbox with items into an inventory.
         // I tried by ItemStack from ShulkerBoxEntity.createNbt(), but this created a "0 Air" ItemStack.
@@ -184,13 +186,13 @@ class InventorySorterTest {
         inventory.setItem(slotEight, defaultNameTag);
         inventory.setItem(slotTen, defaultNameTag);
         inventory.setItem(slotFive, renamedNameTag);
-        int expectedAccumulatedStacks = 3;
+        int expectedDefaultTagsCount = 3;
         // Act
         InventorySorter.sortInventory(inventory);
 
         // Assert
-        ItemStack stackInSlotTwo = inventory.getItem(slotTwo);
+        ItemStack stacksInSlotOne = inventory.getItem(slotOne);
         assertTrue(inventory.hasAnyMatching(itemStack -> itemStack.getHoverName().getString().equals(tagName)));
-        assertEquals(expectedAccumulatedStacks, stackInSlotTwo.getCount());
+        assertEquals(expectedDefaultTagsCount, stacksInSlotOne.getCount());
     }
 }
