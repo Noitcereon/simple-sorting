@@ -48,7 +48,6 @@ public class SimpleSortingMod implements ModInitializer {
         try {
             AbstractContainerMenu screenHandler = player.containerMenu;
             switch (screenHandler) {
-                case null -> LOGGER.error("Sorting failed, because screenHandler is null.");
                 case ChestMenu genericContainerScreenHandler -> {
                     if (playerCannotUse(player, screenHandler)) return;
 
