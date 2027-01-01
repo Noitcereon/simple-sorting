@@ -30,7 +30,7 @@ class InventorySorterTest {
 
     @BeforeAll
     static void setup() {
-        SharedConstants.tryDetectVersion(); // correct mapping?
+        SharedConstants.tryDetectVersion(); // In Yarn mapping it was called "SharedConstants.createGameVersion(). which I think makes more sense."
         Bootstrap.bootStrap();
     }
 
