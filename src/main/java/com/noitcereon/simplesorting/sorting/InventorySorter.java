@@ -52,11 +52,11 @@ public class InventorySorter {
         ArrayList<Integer> entryKeysMarkedForSkipping = new ArrayList<>();
         for (var entry : entriesWithValueSorted) {
             if (entryKeysMarkedForSkipping.contains(entry.getKey())) continue;
-            ItemStack stack = entry.getValue();
-            if (itemStacksOfTheSameItemExists(entriesWithValueSorted, stack.getItem()) && stack.getItem().getDefaultMaxStackSize() != 1) {
+            ItemStack itemStack = entry.getValue();
+            if (itemStacksOfTheSameItemExists(entriesWithValueSorted, itemStack) && itemStack.getItem().getDefaultMaxStackSize() != 1) {
                 List<Map.Entry<Integer, ItemStack>> stacksOfTheSameItem = entriesWithValueSorted
                         .stream()
-                        .filter(entryValueHasTheSameItemId(stack))
+                        .filter(entryValueHasTheSameItemIdAndComponents(itemStack))
                         .toList();
 
                 Collection<ItemStack> combinedStacks = combineStacksOfTheSameItem(stacksOfTheSameItem);
@@ -74,45 +74,35 @@ public class InventorySorter {
         }
         return sortedInventoryMap;
     }
-    private static boolean itemStacksOfTheSameItemExists(List<Map.Entry<Integer, ItemStack>> entriesWithValueSorted, Item item) {
-        int count = entriesWithValueSorted.stream().filter(entry -> entry.getValue().getItem().equals(item)).toList().size();
-        return count > 1;
+    private static boolean itemStacksOfTheSameItemExists(List<Map.Entry<Integer, ItemStack>> entriesWithValueSorted, ItemStack itemStack) {
+        return entriesWithValueSorted.stream().anyMatch(entry -> ItemStack.isSameItemSameComponents(entry.getValue(), itemStack));
     }
 
-    private static Predicate<Map.Entry<Integer, ItemStack>> entryValueHasTheSameItemId(ItemStack stack) {
-        return anyEntry -> Item.getId(anyEntry.getValue().getItem()) == Item.getId(stack.getItem());
+    private static Predicate<Map.Entry<Integer, ItemStack>> entryValueHasTheSameItemIdAndComponents(ItemStack stack) {
+        return anyEntry -> ItemStack.isSameItemSameComponents(stack, anyEntry.getValue());
     }
 
     private static Collection<ItemStack> combineStacksOfTheSameItem(List<Map.Entry<Integer, ItemStack>> stacksOfTheSameItem) {
-        Item item = stacksOfTheSameItem.get(1).getValue().getItem();
-        ItemStack nonFullStack = new ItemStack(item, 0);
+        if(stacksOfTheSameItem.isEmpty()){
+            throw new IllegalArgumentException("stacksOfTheSameItem is empty. Cannot combine empty stacks in combineStacksOfTheSameItem.");
+        }
+        Item item = stacksOfTheSameItem.getFirst().getValue().getItem();
+        final int minimumStackAmountToNotMakeItemIntoAirDuringCopy = 1;
+        ItemStack nonFullStack = stacksOfTheSameItem.getFirst().getValue().copyWithCount(minimumStackAmountToNotMakeItemIntoAirDuringCopy);
         Collection<ItemStack> combinedStacks = new ArrayList<>();
         for (Map.Entry<Integer, ItemStack> entry : stacksOfTheSameItem) {
-            if(isRenamedItem(entry)){
-                combinedStacks.add(entry.getValue());
-                continue;
-            }
             int entryItemAmount = entry.getValue().getCount();
             int newAmount = nonFullStack.getCount() + entryItemAmount;
             if (newAmount >= item.getDefaultMaxStackSize()) {
-                ItemStack fullStack = new ItemStack(item, item.getDefaultMaxStackSize());
+                ItemStack fullStack = nonFullStack.copyWithCount(item.getDefaultMaxStackSize());
                 combinedStacks.add(fullStack);
                 newAmount -= item.getDefaultMaxStackSize();
             }
             nonFullStack.setCount(newAmount);
         }
-        if (nonFullStack.getCount() > 0) combinedStacks.add(nonFullStack);
+        if (nonFullStack.getCount() > 0) {
+            combinedStacks.add(nonFullStack.copyWithCount(nonFullStack.getCount() - minimumStackAmountToNotMakeItemIntoAirDuringCopy));
+        }
         return combinedStacks;
-    }
-
-    /**
-     *
-     * @param entry A map entry representing a slot in an inventory {@code Map.Entry<Slot, ItemStack>}
-     * @return True if it is a renamed item. Otherwise, false.
-     */
-    private static boolean isRenamedItem(Map.Entry<Integer, ItemStack> entry) {
-        String defaultName = entry.getValue().getItem().getDefaultInstance().getHoverName().getString();
-        String entryName = entry.getValue().getHoverName().getString();
-        return !entryName.equals(defaultName);
     }
 }
