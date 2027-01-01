@@ -1,14 +1,21 @@
 package com.noitcereon.simplesorting.sorting;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -192,5 +199,110 @@ class InventorySorterTest {
         ItemStack stackInSlotTwo = inventory.getItem(slotTwo);
         assertTrue(inventory.hasAnyMatching(itemStack -> itemStack.getHoverName().getString().equals(tagName)));
         assertEquals(expectedAccumulatedStacks, stackInSlotTwo.getCount());
+    }
+
+    @Test
+    void givenBlastProtectionBooksOutOfOrder_WhenSortingInventory_ThenSortByLevelAscending() {
+        // Arrange
+        Container inventory = new SimpleContainer(32);
+        Holder<Enchantment> blastProtection = enchantmentHolder(Enchantments.BLAST_PROTECTION);
+        ItemStack bookLevelFour = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 4));
+        ItemStack bookLevelTwo = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 2));
+        ItemStack bookLevelOne = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 1));
+        ItemStack bookLevelThree = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 3));
+
+        inventory.setItem(slotOne, bookLevelFour);
+        inventory.setItem(slotThree, bookLevelTwo);
+        inventory.setItem(slotFive, bookLevelOne);
+        inventory.setItem(slotEight, bookLevelThree);
+
+        // Act
+        InventorySorter.sortInventory(inventory);
+
+        // Assert
+        assertEquals(1, storedEnchantmentLevel(inventory.getItem(slotOne), blastProtection));
+        assertEquals(2, storedEnchantmentLevel(inventory.getItem(slotTwo), blastProtection));
+        assertEquals(3, storedEnchantmentLevel(inventory.getItem(slotThree), blastProtection));
+        assertEquals(4, storedEnchantmentLevel(inventory.getItem(slotFour), blastProtection));
+    }
+
+    @Test
+    void givenDifferentEnchantedBooks_WhenSortingInventory_ThenSortByEnchantmentIdAndLevel() {
+        // Arrange
+        Container inventory = new SimpleContainer(32);
+        Holder<Enchantment> aquaAffinity = enchantmentHolder(Enchantments.AQUA_AFFINITY);
+        Holder<Enchantment> blastProtection = enchantmentHolder(Enchantments.BLAST_PROTECTION);
+        Holder<Enchantment> sharpness = enchantmentHolder(Enchantments.SHARPNESS);
+
+        ItemStack sharpnessFive = EnchantmentHelper.createBook(new EnchantmentInstance(sharpness, 5));
+        ItemStack blastProtectionTwo = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 2));
+        ItemStack aquaAffinityOne = EnchantmentHelper.createBook(new EnchantmentInstance(aquaAffinity, 1));
+        ItemStack blastProtectionOne = EnchantmentHelper.createBook(new EnchantmentInstance(blastProtection, 1));
+
+        inventory.setItem(slotOne, sharpnessFive);
+        inventory.setItem(slotTwo, blastProtectionTwo);
+        inventory.setItem(slotThree, aquaAffinityOne);
+        inventory.setItem(slotFour, blastProtectionOne);
+
+        // Act
+        InventorySorter.sortInventory(inventory);
+
+        // Assert
+        assertEquals(1, storedEnchantmentLevel(inventory.getItem(slotOne), aquaAffinity));
+        assertEquals(1, storedEnchantmentLevel(inventory.getItem(slotTwo), blastProtection));
+        assertEquals(2, storedEnchantmentLevel(inventory.getItem(slotThree), blastProtection));
+        assertEquals(5, storedEnchantmentLevel(inventory.getItem(slotFour), sharpness));
+    }
+
+    @Test
+    void givenMultiEnchantmentBooks_WhenSortingInventory_ThenSortDeterministically() {
+        // Arrange
+        Container inventory = new SimpleContainer(32);
+        Holder<Enchantment> mending = enchantmentHolder(Enchantments.MENDING);
+        Holder<Enchantment> sharpness = enchantmentHolder(Enchantments.SHARPNESS);
+        Holder<Enchantment> unbreaking = enchantmentHolder(Enchantments.UNBREAKING);
+
+        ItemStack sharpnessAndUnbreaking = createEnchantedBook(
+                new EnchantmentInstance(unbreaking, 3),
+                new EnchantmentInstance(sharpness, 4)
+        );
+        ItemStack sharpnessOnly = createEnchantedBook(new EnchantmentInstance(sharpness, 4));
+        ItemStack mendingAndSharpness = createEnchantedBook(
+                new EnchantmentInstance(sharpness, 4),
+                new EnchantmentInstance(mending, 1)
+        );
+
+        inventory.setItem(slotOne, sharpnessAndUnbreaking);
+        inventory.setItem(slotTwo, sharpnessOnly);
+        inventory.setItem(slotThree, mendingAndSharpness);
+
+        // Act
+        InventorySorter.sortInventory(inventory);
+
+        // Assert: minecraft:mending < minecraft:sharpness < minecraft:unbreaking
+        assertEquals(1, storedEnchantmentLevel(inventory.getItem(slotOne), mending));
+        assertEquals(4, storedEnchantmentLevel(inventory.getItem(slotOne), sharpness));
+        assertEquals(4, storedEnchantmentLevel(inventory.getItem(slotTwo), sharpness));
+        assertEquals(0, storedEnchantmentLevel(inventory.getItem(slotTwo), unbreaking));
+        assertEquals(4, storedEnchantmentLevel(inventory.getItem(slotThree), sharpness));
+        assertEquals(3, storedEnchantmentLevel(inventory.getItem(slotThree), unbreaking));
+    }
+
+    private static Holder<Enchantment> enchantmentHolder(ResourceKey<Enchantment> key) {
+        return Holder.Reference.createStandAlone(null, key);
+    }
+
+    private static ItemStack createEnchantedBook(EnchantmentInstance... instances) {
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        for (EnchantmentInstance instance : instances) {
+            mutable.set(instance.enchantment(), instance.level());
+        }
+        book.set(DataComponents.STORED_ENCHANTMENTS, mutable.toImmutable());
+        return book;
+    }
+
+    private static int storedEnchantmentLevel(ItemStack stack, Holder<Enchantment> enchantment) {
+        return stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(enchantment);
     }
 }
